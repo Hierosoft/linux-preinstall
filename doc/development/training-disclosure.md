@@ -630,3 +630,6 @@ make a script (I'll call it unexpand-4) that accepts multiple arguments (one fil
 This is getting to arcane, what with the bash array and trap. Convert it to Python, and call the linux commands from there (and use os and/or shutil module(s) where appropriate). if __name__ == "__main__": sys.exit(main()) and make main call the reusable function that takes one file path.
 
 make a linux-preinstall folder in the canvas. Rename the file to linux-preinstall/utilities-developer/restore-tabs. Accept a required anonymous argument that is the number of spaces (such that a user can do `restore-tabs 4 *` in bash to call the script). Move (& rename) extract_archives.py to linux-preinstall/utilities/unball
+
+Processing 1 file(s) with tab width 4...
+Error processing '/etc/angie/http.d/20-birdo.dyndns.org+nextcloud.conf': I/O operation on closed file

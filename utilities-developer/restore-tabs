@@ -20,8 +20,9 @@ def process_file(path: str, spaces: int) -> None:
     """Convert leading spaces to tabs in a single file (or through a symlink)."""
     is_symlink = os.path.islink(path)
 
-    with tempfile.NamedTemporaryFile(mode="wb", delete=False, suffix=".tmp") as tmp:
-        tmp_path = tmp.name
+    # Create temp file and keep the handle open for subprocess
+    tmp = tempfile.NamedTemporaryFile(mode="wb", delete=False, suffix=".tmp")
+    tmp_path = tmp.name
 
     try:
         result = subprocess.run(
@@ -29,6 +30,8 @@ def process_file(path: str, spaces: int) -> None:
             stdout=tmp,
             check=False,
         )
+        tmp.close()  # flush and close before we read or move it
+
         if result.returncode != 0:
             raise RuntimeError(f"unexpand failed on {path!r} (exit {result.returncode})")
 
