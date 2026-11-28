@@ -1,0 +1,108 @@
+#!/usr/bin/env python3
+"""restore-tabs: convert leading spaces to tabs for one or more files.
+
+Usage: restore-tabs N file [file ...]
+  N is the number of spaces per tab (required).
+
+Ignores directories (and symlinks to directories).
+Errors on non-existent paths or dangling symlinks (makes no changes).
+Warns on non-dangling symlinks and writes through them.
+"""
+
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+
+
+def process_file(path: str, spaces: int) -> None:
+    """Convert leading spaces to tabs in a single file (or through a symlink)."""
+    is_symlink = os.path.islink(path)
+
+    with tempfile.NamedTemporaryFile(mode="wb", delete=False, suffix=".tmp") as tmp:
+        tmp_path = tmp.name
+
+    try:
+        result = subprocess.run(
+            ["unexpand", f"--tabs={spaces}", "--first-only", "--", path],
+            stdout=tmp,
+            check=False,
+        )
+        if result.returncode != 0:
+            raise RuntimeError(f"unexpand failed on {path!r} (exit {result.returncode})")
+
+        if is_symlink:
+            print(
+                f"Warning: {path!r} is a symlink; writing through it to the target",
+                file=sys.stderr,
+            )
+            # Writing via the symlink path updates the target (conventional)
+            with open(tmp_path, "rb") as src, open(path, "wb") as dst:
+                shutil.copyfileobj(src, dst)
+        else:
+            # Atomic replace for regular files
+            shutil.move(tmp_path, path)
+            return  # tmp already gone
+
+    finally:
+        # Always clean up the temp file if it still exists
+        if os.path.exists(tmp_path):
+            os.unlink(tmp_path)
+
+
+def main() -> int:
+    if len(sys.argv) < 3:
+        print("Error: usage: restore-tabs N file [file ...]", file=sys.stderr)
+        return 1
+
+    try:
+        spaces = int(sys.argv[1])
+        if spaces < 1:
+            raise ValueError
+    except ValueError:
+        print("Error: first argument must be a positive integer (spaces per tab)", file=sys.stderr)
+        return 1
+
+    files: list[str] = []
+
+    # Pre-validation: no modifications until everything checks out
+    for arg in sys.argv[2:]:
+        # Non-existent and not a symlink
+        if not os.path.lexists(arg):
+            print(f"Error: {arg!r} does not exist", file=sys.stderr)
+            return 1
+
+        # Dangling symlink
+        if os.path.islink(arg) and not os.path.exists(arg):
+            print(f"Error: dangling symlink: {arg!r}", file=sys.stderr)
+            return 1
+
+        # Directory or symlink to directory → ignore
+        if os.path.isdir(arg):
+            continue
+
+        # Regular file or non-dangling symlink to a file
+        if os.path.isfile(arg):
+            files.append(arg)
+        # else: socket, fifo, device, etc. → ignore
+
+    if not files:
+        print("Error: none of the specified paths are files", file=sys.stderr)
+        return 1
+
+    print(f"Processing {len(files)} file(s) with tab width {spaces}...", file=sys.stderr)
+
+    for path in files:
+        try:
+            process_file(path, spaces)
+        except Exception as e:
+            print(f"Error processing {path!r}: {e}", file=sys.stderr)
+            return 1
+
+    print("Done.", file=sys.stderr)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -617,3 +617,16 @@ and make md5 parsing messages more explicit like:
 for brevity:
 from datetime import datetime
 Conform to PEP8 such as 72-length max comments and 79-max for other lines.
+
+## utilities-developer/restore-tabs
+- 2026-11-28 https://grok.com/c/f559031b-fc0a-457e-9e3e-dd4246243c92?rid=ebaa2a08-60f7-49f6-a790-60749d3d45c7
+
+with linux, how can I change each instance of 4 spaces to a hard tab in /etc/angie/http.d/20-birdo.dyndns.org+nextcloud.conf?
+
+I want to use unexpand to consume only leading spaces. Do it in-place if possible. Otherwise, use same filename (assume I have a backup), unless rename is required as a separate step (in other words, no change to your original unexpand 2-step process).
+
+make a script (I'll call it unexpand-4) that accepts multiple arguments (one filename per argument) and does a loop. Do a pre-loop that counts the files that were specified. Each argument must exist, otherwise fails with error (and makes no changes to file(s)). If any argument is a dir or symlink to a dir (and not a dangling symlink), ignore it. If it is a dangling symlink, show error and don't edit any of the files. If 0 of the paths are files, error out and make no changes. If any file is a symlink and isn't dangling, show a warning for it and instead of rename, echo the tmp file to it (or solve it whatever way is conventional on linux) and remove the tmp file in any case.
+
+This is getting to arcane, what with the bash array and trap. Convert it to Python, and call the linux commands from there (and use os and/or shutil module(s) where appropriate). if __name__ == "__main__": sys.exit(main()) and make main call the reusable function that takes one file path.
+
+make a linux-preinstall folder in the canvas. Rename the file to linux-preinstall/utilities-developer/restore-tabs. Accept a required anonymous argument that is the number of spaces (such that a user can do `restore-tabs 4 *` in bash to call the script). Move (& rename) extract_archives.py to linux-preinstall/utilities/unball
