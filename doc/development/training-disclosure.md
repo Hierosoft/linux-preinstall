@@ -640,3 +640,47 @@ Add this script to linux-preinstall/games/ and add a conditional where if an apt
 - paste technic.sh created by ChatGPT several days prior.
 
 Instead of assuming username, require that non-priveleged user is detected. The script should run as non-sudo so we can detect that user (error out if root), and it can use sudo commands (desktop shortcut will run in CLI. Create the XDG desktop shortcut as well, on the fly since it requires absolute paths. Put it in ~/.local/share/applications).
+
+- 2026-11-29 https://grok.com/c/37b03897-498b-46ca-970f-bf9a04de6454?rid=52e3d988-94f0-43ee-9321-6a64263987fe
+
+Is there a convenient appimage manager without a daemon? How about LCOS', does it have a daemon and can that integrate as well with another distro such as Linux Mint (zena)?
+
+Wrong, Lunduke claimed LCOS does integrate appimages better, like double-clicking them does something sane by default unlike all other distros.
+
+Wrong, Linux Mint's sucks, like other non-LCOS distros. AppImages open in Disk Image Writer by default.
+
+AppManager IMO being and AppImage itself seems like a drawback. Where does it run from? Does it stay in my downloads folder forever? How do I update it? If I update it will it have a different name and no longer be integrated (if it has integration at all other that opening a filetype, and being harder to choose if it isn't in share/application)?
+- response includes:
+  - Moves itself out of Downloads into ~/Applications (or whatever folder you configure in Preferences).
+  - Creates a proper .desktop file in ~/.local/share/applications.
+  - It has full desktop integration, not just a MIME handler
+  - It can update itself
+
+Do any of them have a thumbnailer like LCOS, or can I compile and/or install the LCOS thumbnailer on Mint and integrate it easily (or via its own setup process)?
+
+There is no xapp-appimage-thumbnailer nor xapp-thumbnailers package on the Mint repo. Do I have to enable a repo? You got done saying the package was named xapp-thumbnailers then immediately said to use apt to install xapp-appimage-thumbnailer, and neither are right. So much for being easy as LCOS.
+
+O my bad I'm on Ubuntu Studio 24.04
+
+I'm not using plasma I'm using Cinnamon
+
+Here is the updated script, with my standardized folder arrangement for repos:
+
+No effect.
+- paste output of commands
+
+The correct thumbnail is produced, but only the manually-generated THUMB file. The problem is not fixed.
+- paste output of commands
+
+Navigating to a folder with appimages didn't produce any new messages. I only got this output (before that). No logouts nor restart helped yet, but I didn't do either after copying to user's thumbnailers folder yet.
+- paste output of commands
+
+We did it! it was the size limit. I didn't even have to restart nemo. Now lets undo all the weird steps we did. I didn't do the destructive gsettings steps since:
+```
+owner@pgs:~$ gsettings get org.cinnamon.desktop.thumbnailers disable
+['image/jp2']
+owner@pgs:~$ gsettings get org.cinnamon.desktop.thumbnailers disable-all
+false
+```
+Lets get back to the default install of the thumbnailer. Lets also see if we can add the change to the filesize limit to our installer script. Lets set the filesize limit to 1 GB (FreeCAD is 545 MB).
+- then manually add 1.5 GB example output at end of script.
