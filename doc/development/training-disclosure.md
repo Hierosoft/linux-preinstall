@@ -633,3 +633,10 @@ make a linux-preinstall folder in the canvas. Rename the file to linux-preinstal
 
 Processing 1 file(s) with tab width 4...
 Error processing '/etc/angie/http.d/20-birdo.dyndns.org+nextcloud.conf': I/O operation on closed file
+
+- 2026-11-28 https://grok.com/project/cd35c74c-30f0-4cc4-870f-5b3fdf8c681c?chat=30b1c4bc-2cbd-4a93-8f21-53dd25770526
+
+Add this script to linux-preinstall/games/ and add a conditional where if an apt-based distro is detected, correct instructions run for that case (assume Linux Mint zena as a baseline).
+- paste technic.sh created by ChatGPT several days prior.
+
+Instead of assuming username, require that non-priveleged user is detected. The script should run as non-sudo so we can detect that user (error out if root), and it can use sudo commands (desktop shortcut will run in CLI. Create the XDG desktop shortcut as well, on the fly since it requires absolute paths. Put it in ~/.local/share/applications).
