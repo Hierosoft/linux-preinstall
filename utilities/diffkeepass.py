@@ -44,7 +44,7 @@ if __name__ == "__main__":
     sys.path.insert(0, REPO_PATH)
 
 
-from linuxpreinstall import which  # noqa: E402
+from linuxpreinstall.lpplatform import which  # noqa: E402
 
 MELD_PATH = which("meld")
 
