@@ -423,7 +423,7 @@ for compatibility with python 2, urllib2 instead of requests.
 
 Try to use only builtins and avoid psutil
 ￼
-```for cross-compatibility with python 2 and 3, use these imports for urllib instead, and use them instead in the code: 
+```for cross-compatibility with python 2 and 3, use these imports for urllib instead, and use them instead in the code:
 if sys.version_info.major >= 3:
     import urllib.request
     request = urllib.request
@@ -684,3 +684,82 @@ false
 ```
 Lets get back to the default install of the thumbnailer. Lets also see if we can add the change to the filesize limit to our installer script. Lets set the filesize limit to 1 GB (FreeCAD is 545 MB).
 - then manually add 1.5 GB example output at end of script.
+
+## linuxpreinstall/morerepos.py, linuxpreinstall/moreappimage.py, utilities/appimage-binlinks.py, everyone/appimagelauncher.py, tests/linuxpreinstall/test_morerepos.py
+
+- 2026-11-29
+
+What do you mean by the second sentence specifically? "Appy is the closest to “just make double-click do the right thing” without a daemon. Gear Lever and AppManager are the most polished full managers if you want organization and updates." you said.
+
+I am fine with updating them. I prefer to have them moved automatically. I prefer to have a way to associate filetypes with appimages and make it so scripts I write don't break due to the version at the end of the filename changing.
+
+So correct me if I don't understand correctly, but it seems that: 1. The filename may change 2. but the filetype can be associated with the desktop file, which can have the Exec be automatically updated to reflect the updated appimage file itself. 3. If I want a script I write to call the program in the appimage, what would I do, maybe scrape the Exec line? Run the desktop file with argument(s) somehow?
+- Basically correct. "Gear Lever (and similar managers) replace the old file with the new one inside their managed directory."
+- says manager may create a launcher script/symlink with a fixed name
+
+Don't say "if the manager creates one", advise me which managers do it. I am asking questions to choose a fitting manager, not to assume the necessity for workarounds.
+
+I kindof like that symlink with a fixed name. What is lost by not having the appimagelauncher daemon enabled?
+
+Write a script that makes sure I don't have any existing appimage manager installed (other than thumbnailer).
+
+compare appimagelauncher and gear lever more
+
+Compare updating, and what happens if a file not yet moved but is in ~/Downloads is double-clicked
+
+compare updating and packaging of the manager itself
+
+- paste deprecated appimagelauncher PPA error
+
+write a python-based installer that parses the json from github for the latest release (don't assume a specific version)
+
+detect if the platform is rpm based and use that download in that case. Use appimage if neither deb nor rpm based
+
+Ok I moved this conversation to the linux-preinstall project. Note the new name and location for our install py script below, and place the content there. I moved an old AppImage into ~/Downloads. Nothing happened automatically. I double-clicked it and clicked Integrate and Run, but I didn't see a generated fixed-name script/symlink in ~/.local/bin:
+- paste output of appimagelauncher.py, and ls ~/.local/bin
+
+It is not a bot, it is a canvas. It is mine. Other conversations in the same project as this conversation is now in are able to write to the canvas. I can't even view it in this conversation.
+
+yes, look in the linux-preinstall folder for the everyone folder
+
+I said just name it appimagelauncher.py to match my naming convention (name of script is name of installer, or nonroot installer is $application.nonroot.sh or package-specific is $application.deb.sh or distro-specific [rare odd differences in naming, requiring repos, etc] is $application.rockylinux.sh. Can be combined: $application.deb.nonroot.sh or $application.deb.nonroot.py). Note this convention in the project, or explain to me how to ensure this throughout the project (not just this conversation).
+
+Attach all of the project metadata files and explain where they reside.
+
+Is there any supported way in appimagemanager to get appimage-binlinks to run automatically (when an appimage is integrated)?
+
+Earlier, in a different conversation you refused to download the linux-preinstall repo. At minimum, download the files in the base of the repo, download the entire linuxpreinstall subfolder, and entire scripts folder, so we know what we are working with. After doing that, report back to me so we can proceed with integration steps.
+
+By scripts folder I should have said utilities, utilities-developer, and utilities-server
+
+Now that you've been willing enough to clone the whole repo, just put it all in the linux-preinstall folder, with our additional scripts in the right places (appimage-binlinks.py moved to utilities, and the bulk of its code other than the `if __name__` line moved to linuxpreinstall/moreappimage.py). Examine the other files in utilites for fault-tolerant module usage (parent of realpath to self added to sys.path(0...) and no requirement for python3, and import from future whenever necessary).
+
+As long as everyone/appimagelauncher.py is integrated, delete it--it should be linux-preinstall/everyone/appimagelauncher.py Delete any redundant downloaded files Look through training-disclosure.md. If there are any Grok links that are not yet in this project (https://grok.com/project/cd35c74c-30f0-4cc4-870f-5b3fdf8c681c?tab=conversations), list them in your response. Also list the real conversation link if there is only a share link, and update training-disclosure in nested format like:
+```
+- 2025-06-26 Grok 3 {actual conversation link goes here}
+  - https://grok.com/share/c2hhcmQtMg%3D%3D_9eb8fcf7-8c22-4a7b-b741-3f8893e05219
+```
+Only make the edit if the conversation link is missing *and* you find it.
+
+The ones you said were "Standalone conversation links (not under the project URL above):" were actually already added to the project. I just moved the "Other project" conversation to this one, thanks.
+
+You seem to be missing the new files. Simply reimplement them if necessary, with the locations and features I've described, without making a big copy of everything again.
+
+Make reusable utility code for getting the latest release json, and finding correct package type, platform, and architecture. Use platform module to detect platform--If darwin, any pkg or app etc with macos or osx in the name is ok (split the name by "-" first to try to get components such as version and platform). If hyphens are part of the program name (some exist before version) don't split those, replace them with "." and make them part of the unique program id, stopping at version or arch, such as, https://github.com/YuriSizov/boscaceoil-blue/releases/download/3.1.2-stable/boscaceoil-blue-linux-x86_64.zip becomes "boscaceoil.blue", and version "3.1.2-stable" is derived from URL (or other means that may be available, such as json response). Make it work on Windows. Only show error and return non-zero if the architectures are explicit and none match ours, or packages are explicit and don't match ours, or only remaining is appimage and we are not on linux. Add a new key to ~/.config/hierosoft/settings.json: "updaters" and when linux-preinstall/everyone/appimagelauncher.py runs, detect its full path and add it to the "programs" dict (key is application name, "appimagelauncher", but if we don't use a native package, append the type, such as "appimagelauncher-AppImage" or "appimagelauncher-source" [build from source; not applicable in this case]). The value isn't string, it is also dict. It should have "architecture" ("x86_64" in this case), "installer_url" (actual url used for download),  "updater" (said py file we created here), "src_path" (actual file downloaded and used), and "version" if possible to know. Always load json files with (object pairs hook) and construct new dicts using OrderedDict. Update project directives according to these design patterns, including filename parsing, json saving, OrderedDict for json construction and loading, and anything else generally applicable.
+
+rename morereleases to morerepos. Add tests that match against my specifications, then see if your code passes. See tests folder for test directory and file structure.
+
+https://github.com/hierosoft/nopackage, add any edge cases to the tests of the filename parsing (dst_path, or src_path, whichever has the version, typically src_path, should become the input, and "luid" should be the output). See attached example dataset (Only add unique ones, don't add everything--just enough info from it to improve your tests and potentially your parsing code. Ask for any clarification where there seems to be ambiguity of parsing rules).
+- paste local_machine.json from my laptop (nopackage has run under this user profile extensively for years, on 2 or more laptops).
+
+Before seeking further clarification, see what ambiguities you can clear up by neatly integrating the minimal hard-coded parsing and exception dicts from: https://raw.githubusercontent.com/Hierosoft/nopackage/refs/heads/main/nopackage/__init__.py
+
+Weird, still, there is no linux-preinstall/linuxpreinstall/morerepos.py, linux-preinstall/utilities/appimage*.py, etc. in the canvas.
+
+Now the files are visible in the canvas. Now all you have to do is move them from the root of the canvas to the correct places.
+
+Ok, some weren't sorted, but I see them all now regardless, thanks.
+
+Before writing json files, write to a tmp file, then only if fully completes writing without failure, remove target file if exists, then rename tmp file to that. Add this policy to the project directives.
+
+Check the return whenever calling record_updater.
