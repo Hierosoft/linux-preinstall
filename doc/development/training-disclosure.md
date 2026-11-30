@@ -763,3 +763,237 @@ Ok, some weren't sorted, but I see them all now regardless, thanks.
 Before writing json files, write to a tmp file, then only if fully completes writing without failure, remove target file if exists, then rename tmp file to that. Add this policy to the project directives.
 
 Check the return whenever calling record_updater.
+
+## nextcloudcmd_cron, nextcloud-oom-capture
+
+- 2026-11-29 https://grok.com/project/cd35c74c-30f0-4cc4-870f-5b3fdf8c681c?tab=conversations&chat=7aacf9dd-cd1a-4221-b0a5-33a332be80b1
+
+nextcloud desktop kept crashing until I upgraded Ubuntu Studio from 22.04 to 24.04. It also had some weird stuff where there were two session manager guis (gnome-session-properties and cinnamon-settings) and I'm not sure if setting one messes with the other and whether I should empty out one of them (and whether applications put themselves in one or the other). I am using cinnamon. Also, nextcloud still doesn't run at startup even though I though the problem was the crashing and I have a delay in the session entry.
+```
+redacted@redacted:~/.ssh$ /usr/bin/nextcloud --version
+QApplication: invalid style override 'gtk2' passed, ignoring it.
+	Available styles: Windows, Fusion
+Nextcloud version 34.0.5-20261006.100747.62ebad6043-1.0~noble1
+Using Qt 6.4.2, built against Qt 6.4.2
+Using Qt platform plugin 'xcb'
+Using 'OpenSSL 3.0.13 30 Jan 2024'
+Running on Ubuntu 24.04.5 LTS, x86_64
+```
+What can I do?
+
+This is what I have done so far, just inspected things:
+- past output of `systemctl --user status com.nextcloud.desktopclient.nextcloud.service` etc
+I only want to switch from the userspace systemd way to the session way if it will help the tray icon appear.
+
+The desktop file that the "launch at startup" option in the GUI adds/deletes is Nextcloud.desktop. After toggling it (which I can see deletes and re-adds it) cinnamon settings says startup delay is 10, but I can't actually see a delay setting if i grep.
+- paste output of `systemctl --user status com.nextcloud.desktopclient.nextcloud.service`, `cat ~/.config/autostart/Nextcloud.desktop` etc.
+
+- paste output of `ls -la ~/.config/autostart/ | grep -i ext` etc.
+
+Will re-enabling the service break anything? I may want it to run (in userspace) so my files sync even before I'm logged in, but if that can't occur, forget it.
+
+I haven't rebooted yet. the tray icon says 56 GB is syncing, a few seconds left. Should we do anything about it? Should i try to reboot anyway or is it safer to try leaving it? Being very far behind may have caused crashes, but I don't think 56 GB is truly the diff.
+
+So the thing eventually stops when left alone. I run again from terminal, the only output is "Terminated". How can I find logs (They are not in ~/.config/Nextcloud/logs/, only 2025 ones from old version are there)? May getting rid of the gtk warning help? Is there a verbose mode?
+
+The journalctl output is too long (loses scrollback from your earlier output commands). Here is the latest after "Terminated":
+- paste output of `journalctl --user -b | grep -i nextcloud`, the log from `/usr/bin/nextcloud --logdebug --logfile /tmp/nextcloud-debug.log` etc.
+The ~/.local/share/Nextcloud/ folder seems correct (updated today) though you commented "Legacy / migration leftovers". Here is the output of the other commands:
+- paste output of
+  - `ls -la ~/.config/Nextcloud/logs/`
+  - `ls -la ~/.local/share/Nextcloud/`
+  - `find ~/.config/Nextcloud ~/.local/share/Nextcloud ~/.local/state/Nextcloud -name '*sync.log*' -o -name`
+There is no extra instance, at least in the aftermath:
+```
+redacted@redacted:~$ ps aux | grep extcloud
+redacted    2285514  0.0  0.0   9148  2328 pts/0    S+   15:43   0:00 grep extcloud
+```
+and as I said it doesn't say "Terminated" right away, just after a while (perhaps many minutes or a few hours).
+My current General section of ~/.config/Nextcloud/nextcloud.cfg is:
+- paste content
+It says "logToTemporaryLogDir" is true, so maybe we should also look elsewhere beyond the sync log?
+
+We already made sure there was only one desktop file in autostart yesterday (the 24th), and I said toggling Launch on startup adds/deletes Nextcloud.desktop. I didn't restart yet though. I will restart now before launching with debugging.
+- paste output of
+  - `ls -la /tmp/Nextcloud-logdir/`
+  - `tail -n 100 ~/.local/share/Nextcloud/Nextcloud_sync.log`
+  - `dmesg | grep -i -E 'nextcloud|oom|killed process' | tail -20`
+  - `sudo dmesg | grep -i -E 'nextcloud|oom|killed process' | tail -20`
+  - `journalctl --user -b -n 200 | grep -i -E 'nextcloud|coredump|oom'`
+
+- paste output of `ls -lt /tmp/Nextcloud-logdir/ | head`
+`tail -n 50 /tmp/Nextcloud-logdir/20261025_*.log*` includes binary (and scrollback only goes back this far):
+- paste output
+```
+redacted@redacted:~$ journalctl --user -b | grep -i nextcloud
+redacted@redacted:~$
+```
+
+Before logout I have:
+- paste output of
+  - `pgrep -a nextcloud`
+  - `grep -n -E 'Aborting|quit|shutdown|single|already|error|fatal' /tmp/Nextcloud-logdir/20261025_1630_nextcloud.log.2 | tail -30`
+
+After the logout/login:Nextcloud icon appears. Says "Preparing for sync." if I hover.To check the log I'll have to find and exec or exclude gz another way (help me do so...) because the log is rapidly rotating:
+- paste output of
+  - `systemctl --user is-enabled com.nextcloud.desktopclient.nextcloud.service`
+  - `ls /tmp/Nextcloud-logdir/`
+  - etc
+
+Refer to the following content:
+- paste output of
+  - `find /tmp/Nextcloud-logdir/ -name '*.log.[0-9]' -type f -printf '%T@ %p\n' | sort -n | tail -1 | cut -d' ' -f2- | xargs tail -f`
+  - `tail -f /tmp/Nextcloud-logdir/$(ls -t /tmp/Nextcloud-logdir/*.log.[0-9] 2>/dev/null | head -1)`
+  - `tail -f ~/.local/share/Nextcloud/Nextcloud_sync.log`
+  - etc
+
+Icon says syncing, and see attachment for output.
+- paste output of `find /tmp/Nextcloud-logdir/ -name '*.log.[0-9]' -type f -printf '%T@ %p\n' | sort -n | tail -1 | cut -d' ' -f2- | xargs tail -f` etc.
+
+After icon goes away:
+- paste output of
+  - `pgrep -a nextcloud`
+  - `tail -f ~/.local/share/Nextcloud/Nextcloud_sync.log`
+
+Paste output of `tail -f ~/.local/share/Nextcloud/Nextcloud_sync.log` etc.
+
+Lets give up and re-download everything. Explain how to safely terminate it, rename (The "safely" part) Nextcloud folder and any other steps I would need to do. Skip the re-merge step (compare renamed folder with newly generated one after everything is finished downloading), I'll deal with that later. If we can use the local ip address 192.168.1.5 for this, and skip https, that would be ideal, as the web server is on the same LAN (but as long as we would skip bouncing out to the internet and back, we can use https://example.example.com/nextcloud).
+
+- several entries are about fixing the conf file(s) on /etc/angie/conf.d/ not in this repo (on server only).
+
+Ok, https://git.example.example.com/ works now. Lets move on to the nextcloud client on the LAN client.
+
+It still crashed (running from console just says "Terminated", nothing more, as usual) after resetting settings folder and Nextcloud (sync) folder, and I got only a small part of the huge Nextcloud account:
+- paste output of `du -h --max-depth=1 ~/Nextcloud.2nd/`
+
+so i restored the old versions. I upgraded the server from ~30 to 31, 32, 33, 34, then 35. As usual, I don't have this problem on Linux Mint (zena), only Ubuntu Studio. Before the upgrade, the terminate acted differently this time. The terminal was in an indeterminate state so I had to press enter to get out of it, and when I did, more stuff appeared than usual:
+- paste output of nextcloud
+
+The stuck terminal state may only be different that the usual plain Terminated message because of restarting the server's services and doing upgrades. After that (but before pressing enter), after one of the upgrades (I think the first one) I fixed 2 server issues: php redis had been uninstalled (but that happened during a system upgrade long after the Ubuntu Studio issue started), and gave the owncloud user ownership of the owncloud postgresql database. Later versions also detected some other issues: I had to raise shared memory and autovaccum naptime (it said to set it to 30s and it had been on the default 1min apparently, since it was commented, but that doesn't seem like it would cause major issues). You noted in another conversation (The one where I did all the upgrades and improvements: https://grok.com/c/e3f45b41-26bf-4cdb-b98f-86e6c73e2e09?rid=e9346211-9226-4b66-8da3-3afc3ce32f00) that the relevant angie conf for the server didn't have the necessary section for webdav, and that php8.4-fpm's ini wasn't tuned (was using defaults, not settings recommended by nextcloud). After the system settings improvements and most recent Nextcloud (server) upgrade to 35.0.x, I started the client again, and if I right click the nextcloud icon then hover over the account, I can see many synchronized messages zooming by under "Activity", so it is doing something. However, I still eventually get:
+```
+redacted@redacted:~$ nextcloud
+QApplication: invalid style override 'gtk2' passed, ignoring it.
+	Available styles: Windows, Fusion
+Terminated
+```
+- Grok recommends running `strace -f -e trace=signal,exit,exit_group /usr/bin/nextcloud --background 2>&1 | tee /tmp/nextcloud-strace.log` etc.
+
+I am Cinnamon. Why are you recommending Fusion or qt5ct?
+
+It strace says terminated by SIGKILL. Can we see if nohang is doing anything to it? Also, I will run ps_mem while we do this. Is there any other helpful monitoring we can do? I accidentally closed the terminal tab running strace so lets do that again as well.
+
+CPU fan go wrrrr as usual, I forgot to mention. Also:
+- paste output of `ps aux | grep -i nextcloud`, `ps_mem -p 206060` etc.
+
+combine the systemd-run command with the style override
+
+Command, and result:
+- paste output of `systemd-run --user --scope -p MemoryMax=4G env QT_STYLE_OVERRIDE=Fusion /usr/bin/nextcloud --background`
+Other terminal tab, no output:
+- paste (no) output of `journalctl -f -u systemd-oomd`
+
+But we already didn't see what ended it all the other times I let it go with no limit, and now same with a limit.
+
+Make a script that will do everything in order after the process dies so we can make sure the successive commands are immediate. Make it make a log. Echo what command will run next to the log, and redirect with tee to collect any output you want to review.
+- results in `nextcloud-oom-capture` script.
+
+Maybe this happened around when I did an upgrade of Mint 2025-06-27. Maybe the problem is it doesn't have any files/folders marked as already synced and it is trying to check the whole thing at once. This problem has been going on a long time (possibly since 2025-06-27. I thought it just wasn't set to start up, and that running it manually was working for a very long time, but apparently it was not working and it was set to run in the session and the reason I didn't see it is that it was getting killed due to OOM). I have a backup here:
+- paste output of `ls ~/.config/Nextcloud-lost-Mint-22.3-Nextcloud/` etc.
+We know using up all the system's memory a problem. The Ubuntu Studio system doesn't have less memory than the Linux Mint system that works. If you don't have a solution lets try nextcloudcmd for a one-time sync, verbose if possible, and get it to use our existing ~/Nextcloud folder if possible. I've installed the nextcloud-desktop-cmd package.
+- paste output of `nextcloudcmd -v` etc.
+After it goes from preparing to sync to syncing, the CPU fan starts to whir hard. After a while:
+- paste output of `watch -n 5 'ps -o pid,rss,cmd -C nextcloud; free -h'`
+and later
+- paste output of `ps_mem -p 299521`
+Then shortly after in the terminal running your script, the capture completes:
+- paste output of `nextcloud-oom-capture`
+I have attached that log.
+- attached the log
+
+Can we examine the database, or find it if it is missing? Maybe I didn't know what it was and moved it.
+
+Let's look for all such files in ~ in case I moved it.
+
+While the search runs, nextcloudcmd is already running so see if this nextcloudcmd output looks ok.
+- paste `nextcloudcmd` output
+
+Does it already indicate it is past the equivalent stage of the gui's "Preparing" stage? If so, this is promising since it isn't hogging RAM (and not climbing quickly):
+- paste output
+- the answer is yes
+
+Does xfce4-terminal have an unlimited history option that may be on? I wouldn't want to run out of RAM just from that, now that we are doing so well.
+
+It is set to unlimited scrollback. If I change the setting now, will it take effect with this run of nextcloudcmd and prevent an issue of filling up RAM?
+
+Lets say the reason it didn't find extra db files is that I deleted rather than moved the db files in order to try to fix this issue or a similar issue. Say the reason it says continuing a previous db is that it is one generated when I switched from Mint 22.3 to Ubuntu Studio, rather than the correct one from Mint-22.3 which may be lost. Is there a chance it will mess up files online, or what would exactly happen in that case? Would it refuse to use a directory that was already populated and had no db (hence my concern is invalid), or what?
+
+I want to comment on the OOM issue on GitHub. It is pretty clear OOM is all we'll get from logging. But tell me how to get the version of the package without running nextcloud (I don't want to run it again, esp. with nextcloudcmd running).
+
+The rate of RAM use growing is much lower. Approximate it per minute:
+- paste a few `date && ps_mem -p 313163` results
+- result is 0.6 MiB per minute
+
+Re-analyze the rate considering:
+- paste more output
+- result is 1.8 MiB per minute
+
+Now lets measure the rate of rising RAM use by nextcloud (Desktop):
+- paste a few `date && ps_mem -p 612970` results
+- result is 5.8 GiB per minute
+
+Prior to that, nextcloudcmd seemed to finish, but even so, RAM use soared with Nextcloud Desktop. Does this attached nextcloudcmd (tail end of the) output indicate a complete & successful run?
+- paste output
+- the answer is yes
+
+Lets make a cron job for nextcloudcmd. Consider the time it took `Sync run took  19186 ms`) but it should leave plenty of room to not overuse resources (maybe once a day even, but more frequently if practical), and try to detect whether linux was idle and/or at least on screen blank/lock since the last run and not run in that case. Also, not run if already running.
+- result is `nextcloudcmd-cron` and explanation
+
+As a starting point, update the linux-preinstall folder to include anything missing that is in <https://github.com/Hierosoft/linux-preinstall.git>. Make an installer using Python. If the cron job must run as root, require setting UNPRIV_USER during install, unless that is set in root's /root/.config/hierosoft/settings.json and use that user whenever running the cmd script or at minimum when running nextcloudcmd itself, by emitting that user to the generated bash script used as the cron job. Do not include the username I mentioned anywhere. Rename USER to CLOUD_USER. Put the log file in ~/.var/log/. Create a linux-preinstall/everyone/optional/nextcloudcmd_cron.py that generates and installs the bash script ~/.local/bin/nextcloudcmd-cron. Rename LOCAL_DIR to CLOUD. CLOUD should default to $HOME/Nextcloud only if it exists, otherwise fail with error. Use user cron if possible, otherwise detect UNPRIV_USER from which user ran the py file (do not allow root), and include that username in the filename of the cron script emitted as UNPRIV_USER. If $HOME/Nextcloud does not exist, the py file should require CLOUD unless it can be collected from the "CLOUD" variable in ~/.config/hierosoft/settings.json. Put only CLOUD variable under a sysdirs dict within the main body of the json which is itse
+
+lf is a dict (top keys being "sysdirs", "CLOUD_PASSWORD_..." where ... is the encryption method, or "CLOUD_PASSWORD_..._BASE64" if base64, "CLOUD_SERVER_URL"). Save that file on a successful run (if all parameters seem correct, and new/different from saved) with indent 2 and object pairs hook OrderedDict. Rename SERVER_URL to CLOUD_SERVER_URL and require it unless in json. Require CLOUD_USER unless in json. Same for CLOUD_PASSWORD (rename PASSWORD to that). If the login fails, do not save the password to json, and fail and say that you must specify "--password". Give a specific error: missing if missing, incorrect if can't log in, and log it to ~/.var/log/nextcloudcmd-cron-install.log. Use argparse. if __name__ == "__main__": sys.exit(main()). Make main call a reusable run_nextcloudcmd function that takes local folder, url, username, and password--do all arg processing in main, and just give it plain text strings as sequential arguments. Do not save password as plain text. Use a reasonably good reversible hash, preferably using a Python builtin module, base64 if necessary (if the algorithm outputs binary), and salt using a generated app_key [worst case "+{CLOUD_USER}+{USER}"], and/or emit key/other components as separate variables in the top level of the json (Do not generate them if they are already there). Ensure whole directory paths exist before writing files. Check any ways this json paradigm can be used to replace any hard-coded instances of username in https://github.com/Hierosoft/linux-preinstall.git.
+- Grok refuses to download the whole repo this time due to being large.
+
+I said APP_KEY not CLOUD_APP_KEY. Just name it HIEROSOFT_APP_KEY to clarify it is shared with the Hierosoft dependency and anything encrypted in the same json file.
+
+Could this haven been the problem the whole time (See screenshot)? I never noticed this error, but maybe it was added in a recent version of nextcloud. What is the best move:
+- paste output of `ls ~/Nextcloud/.sync*` and `stat` result of each of the two db files.
+
+I think we deleted the wrong one, or failed to delete some setting(s) that actually create the 2 accounts (The db files existing seems to be the symptom, not the cause?):
+- show they are both present once again
+
+So far I terminated it then:
+- paste output of `grep -n -E 'url|localPath|account|server' ~/.config/Nextcloud/nextcloud.cfg | head -40` etc.
+
+Didn't help.
+watch:
+- paste watch output.
+Mem use:
+- paste `ps_mem -p 111143` output etc.
+and rising.
+
+Isn't there some way to limit the number of threads, simultaneous files, or something, and do this sanely like nextcloudcmd does, or should we consider this bug #124 (which is oddly closed in favor of https://github.com/nextcloud/desktop/issues/4646)? If we can't solve it, lets focus on nextcloudcmd.
+- it proposes that `OWNCLOUD_MAX_PARALLEL=1 /usr/bin/nextcloud --background` will limit threads only for simulaneous downloads, but won't help "during discovery"
+  - it also terminates (OOM apparently, as usual)
+
+make our nextcloud cron script detect nextcloud instance(s) before running as well, and notify that it can't run (notify must run as UNPRIV_USER and know the correct screen in that case, if running as daemon). If a nextcloudcmd instance is running, simply do nothing on that run. consider whether the way we are running will fill up any logs (such as, make an entry for thousands of files that have no changes, and wear out the ssd), and if so, change options, or use tmpfs (only use tmp if tmp is a tmpfs; maybe detect that while generating the cron script)
+- Grok updates everyone/optional/nextcloudcmd_cron.py
+
+Add an --uninstall option to the cron script generator, code the feature, and mention the feature after install is complete.
+
+Allow running as root if --unpriv-user is specified, and don't allow specifying  it if not root (detect user instead, and elevate commands as necessary). Do not allow cron job itself to run as root--that is only for the users.
+
+In light of https://github.com/nextcloud/desktop/issues/6711 lets see what version we are on.
+- answer is `nextcloud --version`
+  - result is 35.0.3
+- resolved by uninstalling nextcloud-desktop and downgrading to Nextcloud-3.12.5-x86_64.AppImage
+  (installed with AppImageLauncher optionally)
+
+I downgraded to 3.12.5, but i'm not sure how to handle this. It doesn't seem automatic like we discussed. Ideally, I'd like to upload new files, download newer remote files, and have it resolve differences. Worst case, I'll rename the folder, start again, and then manually sync with a script.
+
+So far I removed the old db. Here's where I am. I'm not sure the keep local files option will really work (Will it not upload them? Will it update any with a newer remote copy on this version)?
+- paste screenshot of options that pop up when an existing folder is selected:
+  - Keep local data
+  - Erase local folder and start a clean sync
+- answer: "Keep local data" will sync automatically (though it has a misleading name)
+
+In the cron script generator, use PEP8 including line lenght of 79 max, 72 max for comments.

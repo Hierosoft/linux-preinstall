@@ -1,0 +1,40 @@
+#!/bin/bash
+# Capture diagnostics the moment the Nextcloud client disappears.
+# Usage: ./nextcloud-oom-capture.sh
+
+LOG="$HOME/nextcloud-death-$(date +%Y%m%d-%H%M%S).log"
+echo "Logging to $LOG"
+
+# Start the client in the background (style override, no memory cap)
+echo "=== Starting client ===" | tee -a "$LOG"
+env QT_STYLE_OVERRIDE=Fusion /usr/bin/nextcloud --background >>"$LOG" 2>&1 &
+CLIENT_PID=$!
+echo "Client PID: $CLIENT_PID" | tee -a "$LOG"
+
+# Wait until the process is gone
+echo "=== Waiting for process to exit ===" | tee -a "$LOG"
+while kill -0 "$CLIENT_PID" 2>/dev/null; do
+    sleep 1
+done
+echo "=== Process $CLIENT_PID has exited ===" | tee -a "$LOG"
+
+# Immediate diagnostics (run in order, echo each command)
+run() {
+    echo "" | tee -a "$LOG"
+    echo "=== NEXT: $* ===" | tee -a "$LOG"
+    eval "$@" 2>&1 | tee -a "$LOG"
+}
+
+run "date"
+run "ps -ef | grep -E '[n]extcloud|[n]ohang|[e]arlyoom|[o]omd' || true"
+run "dmesg -T | tail -40"
+run "journalctl -k -b -n 60 --no-pager"
+run "journalctl -u nohang -b -n 30 --no-pager || true"
+run "journalctl -u systemd-oomd -b -n 30 --no-pager || true"
+run "journalctl --user -b -n 40 --no-pager | grep -i nextcloud || true"
+run "free -h"
+run "swapon --show"
+run "cat /proc/meminfo | head -20"
+
+echo "" | tee -a "$LOG"
+echo "=== Capture complete: $LOG ===" | tee -a "$LOG"
