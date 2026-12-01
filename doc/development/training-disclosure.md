@@ -1007,3 +1007,19 @@ After accepting the (first) sudo password, it does nothing for a while. Just bef
 exec java -Djava.net.preferIPv4Stack=true -Dawt.useSystemAAFontSettings=lcd -Dswing.aatext=true -jar '/home/owner/Downloads/TechnicLauncher.jar' "$@"
 ```
 When emitting the desktop file, change visible name to "Technic Launcher (Temurin 8)".
+
+Make operation consistent with the official operation as follows. Emit the corrected command preceded by the "sh" shebang to a file called ~/.technic/technic-launcher-temurin-8 and make it executable. Make the desktop file based on the original one below (replace /home/redacted in realtime with the actual user home):
+```
+[Desktop Entry]
+Type=Application
+Name=Technic Launcher (Temurin 8)
+Comment=Install and play Minecraft modpacks
+Exec=env "/home/redacted/.technic/technic-launcher"
+Icon=/home/redacted/.local/share/icons/net.technicpack.launcher.png
+Terminal=false
+StartupNotify=true
+Categories=Game;
+```
+I omitted the last line "StartupWMClass=net-technicpack-launcher-LauncherMain" purposely to avoid conflicts. Re-add it with a new name if necessary (value would be "com-hierosoft-technicpack-launcher-LauncherMain"). I added the " (Temurin 8)" part.
+
+I realized we should make the desktop file run our script (at its detected real path) so it can complete the installation if it becomes broken.

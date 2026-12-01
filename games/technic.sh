@@ -65,29 +65,11 @@ fail() {
     exit 1
 }
 
-# Resolve absolute path of this script for the desktop entry
+# Resolve absolute path of this script (used if needed for logging)
 SCRIPT_ABS="$(readlink -f "$0" 2>/dev/null || realpath "$0" 2>/dev/null || echo "$0")"
 if [[ ! "$SCRIPT_ABS" = /* ]]; then
-    # Fallback if readlink/realpath failed
     SCRIPT_ABS="$(cd "$(dirname "$0")" && pwd)/$(basename "$0")"
 fi
-
-# Create / refresh XDG desktop shortcut (absolute paths required)
-cat > "$DESKTOP_FILE" <<EOF
-[Desktop Entry]
-Version=1.0
-Type=Application
-Name=Technic Launcher (Temurin 8)
-Comment=Launch Technic with Eclipse Temurin Java 8
-Exec=$SCRIPT_ABS
-Terminal=true
-Categories=Game;
-StartupNotify=true
-EOF
-
-chmod 644 "$DESKTOP_FILE"
-echo "Desktop entry written: $DESKTOP_FILE"
-echo "  Exec=$SCRIPT_ABS"
 
 # Detect package manager / distro family
 PKG_FAMILY=""
@@ -268,35 +250,51 @@ ARCH=$("$JAVA" -XshowSettings:properties -version 2>&1 |
     fail "Java 8 must be 64-bit."
 
 # ------------------------------------------
+# Create Temurin 8 wrapper (official-style)
+# ------------------------------------------
+
+mkdir -p "$HOME/.technic"
+TEMURIN_WRAPPER="$HOME/.technic/technic-launcher-temurin-8"
+
+cat > "$TEMURIN_WRAPPER" <<EOF
+#!/bin/sh
+exec "$JAVA" -Djava.net.preferIPv4Stack=true -Dawt.useSystemAAFontSettings=lcd -Dswing.aatext=true -jar '$JAR' "\$@"
+EOF
+
+chmod +x "$TEMURIN_WRAPPER"
+echo "Temurin 8 wrapper written: $TEMURIN_WRAPPER"
+
+# ------------------------------------------
+# Create / refresh XDG desktop shortcut
+# ------------------------------------------
+
+cat > "$DESKTOP_FILE" <<EOF
+[Desktop Entry]
+Type=Application
+Name=Technic Launcher (Temurin 8)
+Comment=Install and play Minecraft modpacks
+Exec=env "$SCRIPT_ABS"
+Icon=$HOME/.local/share/icons/net.technicpack.launcher.png
+Terminal=false
+StartupNotify=true
+Categories=Game;
+StartupWMClass=com-hierosoft-technicpack-launcher-LauncherMain
+EOF
+
+chmod 644 "$DESKTOP_FILE"
+echo "Desktop entry written: $DESKTOP_FILE"
+echo "  Exec=env $SCRIPT_ABS"
+
+# ------------------------------------------
 # Launch Technic
 # ------------------------------------------
 
-TECHNIC_WRAPPER="$HOME/.technic/technic-launcher"
+echo "Launching Technic with Java 8 ($JAVA) via $TEMURIN_WRAPPER..."
 
-echo "Launching Technic with Java 8 ($JAVA)..."
-
-if [[ -x "$TECHNIC_WRAPPER" || -f "$TECHNIC_WRAPPER" ]]; then
-    echo "Technic wrapper exists at $TECHNIC_WRAPPER; invoking manually with Temurin 8 to avoid system default Java."
-    # The wrapper would use the system 'java'; we skip it and run the equivalent with our JAVA.
-    if "$JAVA" \
-        -Djava.net.preferIPv4Stack=true \
-        -Dawt.useSystemAAFontSettings=lcd \
-        -Dswing.aatext=true \
-        -Djava.awt.headless=false \
-        -jar "$JAR" "$@"; then
-        STATUS=0
-    else
-        STATUS=$?
-    fi
+if "$TEMURIN_WRAPPER"; then
+    STATUS=0
 else
-    echo "No Technic wrapper yet; launching installer JAR with Temurin 8."
-    if "$JAVA" \
-        -Djava.awt.headless=false \
-        -jar "$JAR"; then
-        STATUS=0
-    else
-        STATUS=$?
-    fi
+    STATUS=$?
 fi
 
 echo "Technic exited with status: $STATUS"
