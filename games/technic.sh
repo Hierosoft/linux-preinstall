@@ -77,7 +77,7 @@ cat > "$DESKTOP_FILE" <<EOF
 [Desktop Entry]
 Version=1.0
 Type=Application
-Name=Technic Launcher
+Name=Technic Launcher (Temurin 8)
 Comment=Launch Technic with Eclipse Temurin Java 8
 Exec=$SCRIPT_ABS
 Terminal=true
@@ -131,13 +131,13 @@ if [[ "$JAVA_INSTALLED" == "false" ]]; then
     if [[ "$PKG_FAMILY" == "dnf" ]]; then
         REPO_FILE="/etc/yum.repos.d/adoptium.repo"
 
-        echo "Removing old Adoptium repository configuration..."
-        if ! sudo rm -f "$REPO_FILE"; then
+        echo "Removing old Adoptium repository configuration (requires sudo)..."
+        if ! sudo echo "Removing old Adoptium repository..." && sudo rm -f "$REPO_FILE"; then
             fail "Could not remove old repository configuration."
         fi
 
-        echo "Installing corrected Adoptium repository..."
-        cat <<'EOF' | sudo tee "$REPO_FILE" >/dev/null
+        echo "Installing corrected Adoptium repository (requires sudo)..."
+        if ! sudo echo "Writing Adoptium repository..." && cat <<'EOF' | sudo tee "$REPO_FILE" >/dev/null
 [Adoptium]
 name=Eclipse Adoptium
 baseurl=https://packages.adoptium.net/artifactory/rpm/fedora/$releasever/$basearch
@@ -145,34 +145,52 @@ enabled=1
 gpgcheck=1
 gpgkey=https://packages.adoptium.net/artifactory/api/gpg/key/public
 EOF
+        then
+            fail "Could not create Adoptium repository."
+        fi
 
         if [[ ! -f "$REPO_FILE" ]]; then
             fail "Could not create Adoptium repository."
         fi
 
-        echo "Refreshing package metadata..."
-        if ! sudo dnf makecache --refresh; then
+        echo "Refreshing package metadata (this may take a while, requires sudo)..."
+        if ! sudo echo "Refreshing package metadata (this may take a while)..." && sudo dnf makecache --refresh; then
             fail "Repository metadata refresh failed."
         fi
 
-        echo "Installing Temurin Java 8..."
-        if ! sudo dnf install -y temurin-8-jdk; then
+        echo "Installing Temurin Java 8 (this may take a while, requires sudo)..."
+        if ! sudo echo "Installing Temurin Java 8 (this may take a while)..." && sudo dnf install -y temurin-8-jdk; then
             fail "Temurin Java 8 installation failed."
         fi
 
     elif [[ "$PKG_FAMILY" == "apt" ]]; then
-        # Ensure prerequisites
-        echo "Ensuring apt prerequisites (wget, apt-transport-https, gpg)..."
-        if ! sudo apt-get install -y wget apt-transport-https gpg; then
-            fail "Failed to install apt prerequisites."
+        # Ensure prerequisites only if missing
+        MISSING_PREREQS=()
+        for pkg in wget apt-transport-https gpg; do
+            if ! dpkg -s "$pkg" >/dev/null 2>&1; then
+                MISSING_PREREQS+=("$pkg")
+            fi
+        done
+
+        if [[ ${#MISSING_PREREQS[@]} -gt 0 ]]; then
+            echo "Installing missing apt prerequisites: ${MISSING_PREREQS[*]} (requires sudo)..."
+            if ! sudo echo "Installing apt prerequisites (wget, apt-transport-https, gpg)..." && sudo apt-get install -y "${MISSING_PREREQS[@]}"; then
+                fail "Failed to install apt prerequisites."
+            fi
+        else
+            echo "Apt prerequisites (wget, apt-transport-https, gpg) are already present."
         fi
 
-        # Install GPG key
-        echo "Installing Adoptium GPG key..."
-        if ! wget -qO - https://packages.adoptium.net/artifactory/api/gpg/key/public \
-            | gpg --dearmor \
-            | sudo tee /etc/apt/trusted.gpg.d/adoptium.gpg >/dev/null; then
-            fail "Failed to install Adoptium GPG key."
+        # Install GPG key (only if missing)
+        if [[ ! -f /etc/apt/trusted.gpg.d/adoptium.gpg ]]; then
+            echo "Installing Adoptium GPG key (requires sudo)..."
+            if ! sudo echo "Installing Adoptium GPG key..." && wget -qO - https://packages.adoptium.net/artifactory/api/gpg/key/public \
+                | gpg --dearmor \
+                | sudo tee /etc/apt/trusted.gpg.d/adoptium.gpg >/dev/null; then
+                fail "Failed to install Adoptium GPG key."
+            fi
+        else
+            echo "Adoptium GPG key already present."
         fi
 
         # Determine codename (prefer Ubuntu codename for Linux Mint)
@@ -189,21 +207,24 @@ EOF
 
         [[ -n "$CODENAME" ]] || fail "Could not determine distribution codename for Adoptium repository."
 
-        echo "Configuring Adoptium apt repository for codename: $CODENAME"
-
         LIST_FILE="/etc/apt/sources.list.d/adoptium.list"
-        if ! echo "deb https://packages.adoptium.net/artifactory/deb $CODENAME main" \
-            | sudo tee "$LIST_FILE" >/dev/null; then
-            fail "Could not create Adoptium apt repository list."
+        if [[ ! -f "$LIST_FILE" ]]; then
+            echo "Configuring Adoptium apt repository for codename: $CODENAME (requires sudo)..."
+            if ! sudo echo "Configuring Adoptium apt repository for $CODENAME..." && echo "deb https://packages.adoptium.net/artifactory/deb $CODENAME main" \
+                | sudo tee "$LIST_FILE" >/dev/null; then
+                fail "Could not create Adoptium apt repository list."
+            fi
+        else
+            echo "Adoptium apt repository list already present."
         fi
 
-        echo "Updating package lists..."
-        if ! sudo apt-get update; then
+        echo "Updating package lists (this may take a while, requires sudo)..."
+        if ! sudo echo "Updating package lists (this may take a while)..." && sudo apt-get update; then
             fail "apt-get update failed."
         fi
 
-        echo "Installing Temurin Java 8..."
-        if ! sudo apt-get install -y temurin-8-jdk; then
+        echo "Installing Temurin Java 8 (this may take a while, requires sudo)..."
+        if ! sudo echo "Installing Temurin Java 8 (this may take a while)..." && sudo apt-get install -y temurin-8-jdk; then
             fail "Temurin Java 8 installation failed."
         fi
     fi
@@ -250,14 +271,32 @@ ARCH=$("$JAVA" -XshowSettings:properties -version 2>&1 |
 # Launch Technic
 # ------------------------------------------
 
-echo "Launching Technic with Java 8..."
+TECHNIC_WRAPPER="$HOME/.technic/technic-launcher"
 
-if "$JAVA" \
-    -Djava.awt.headless=false \
-    -jar "$JAR"; then
-    STATUS=0
+echo "Launching Technic with Java 8 ($JAVA)..."
+
+if [[ -x "$TECHNIC_WRAPPER" || -f "$TECHNIC_WRAPPER" ]]; then
+    echo "Technic wrapper exists at $TECHNIC_WRAPPER; invoking manually with Temurin 8 to avoid system default Java."
+    # The wrapper would use the system 'java'; we skip it and run the equivalent with our JAVA.
+    if "$JAVA" \
+        -Djava.net.preferIPv4Stack=true \
+        -Dawt.useSystemAAFontSettings=lcd \
+        -Dswing.aatext=true \
+        -Djava.awt.headless=false \
+        -jar "$JAR" "$@"; then
+        STATUS=0
+    else
+        STATUS=$?
+    fi
 else
-    STATUS=$?
+    echo "No Technic wrapper yet; launching installer JAR with Temurin 8."
+    if "$JAVA" \
+        -Djava.awt.headless=false \
+        -jar "$JAR"; then
+        STATUS=0
+    else
+        STATUS=$?
+    fi
 fi
 
 echo "Technic exited with status: $STATUS"

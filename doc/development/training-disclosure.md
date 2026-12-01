@@ -997,3 +997,13 @@ So far I removed the old db. Here's where I am. I'm not sure the keep local file
 - answer: "Keep local data" will sync automatically (though it has a misleading name)
 
 In the cron script generator, use PEP8 including line lenght of 79 max, 72 max for comments.
+
+## technic.sh
+- 2026-11-30 https://grok.com/project/cd35c74c-30f0-4cc4-870f-5b3fdf8c681c?chat=30b1c4bc-2cbd-4a93-8f21-53dd25770526
+
+After accepting the (first) sudo password, it does nothing for a while. Just before we do that, say exactly what is being done (most clear indication would be something *after* sudo, like: `sudo echo "This may take a while..." && sudo ...` where ... is the command). Don't try sudo if we already have the prerequisites. Will launching the downloaded jar, which actually does install and is not the launcher itself, run the launcher with the same java, or will it run ~/.technic/technic-launcher (which uses the system's default java?) If we have that problem (and technic-launcher script already exists), try to run the following manually instead of running technic-launcher (but change java to the correct java; the following is just the content of the file so you can do it yourself and skip that file):
+```
+#!/bin/sh
+exec java -Djava.net.preferIPv4Stack=true -Dawt.useSystemAAFontSettings=lcd -Dswing.aatext=true -jar '/home/owner/Downloads/TechnicLauncher.jar' "$@"
+```
+When emitting the desktop file, change visible name to "Technic Launcher (Temurin 8)".
