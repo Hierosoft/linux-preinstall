@@ -1,5 +1,17 @@
 #!/bin/bash
-. /etc/os-release
+customExit(){
+    code=1
+    if [ ! -z "$2" ]; then
+        code="$2"
+    fi
+    cat <<END
+Error:
+$1
+END
+    exit $code
+}
+
+source /etc/os-release
 if [ "$NAME" != "Fedora" ]; then
     if [ "$NAME" != "Fedora Linux" ]; then
         if [ "$ID" != "fedora" ]; then
@@ -25,7 +37,9 @@ if [ -z "$1" ]; then
     exit 1
 fi
 
-dnf upgrade --refresh -y && dnf install dnf-plugin-system-upgrade -y && dnf system-upgrade download -y --releasever=$1
+dnf upgrade --refresh -y || customExit "'dnf upgrade --refresh -y' failed." $?
+dnf install dnf-plugin-system-upgrade -y || customExit "'dnf install dnf-plugin-system-upgrade -y' failed." $?
+dnf system-upgrade download -y --releasever=$1 || customExit "'system-upgrade download -y --releasever=$1' failed." $?
 
 echo <<END
 [$me] The following manual steps are necessary if everything worked so far:
