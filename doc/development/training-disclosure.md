@@ -1032,3 +1032,8 @@ Make a java-17.sh in utilities that ensures OpenJDK 17 is installed (rpm or deb-
 Assume it is running as non-root from a desktop launcher such as launching a jar with it, so make sure to use desktop notify popup if sudo is required, otherwise prompt if a relevant gui-style elevation command is available.
 
 Whenever there is a Minecraft.jar or TechnicLauncher.jar in ~/Downloads, make a desktop shortcut in ~/.local/share/applications named with the java version such as "Technic Launcher (Java 17)" or "Minecraft (Java 17)".
+
+- 2026-12-03
+
+Correction: we should run the technic launcher like ~/.technic/technic-launcher does:
+`exec java -Djava.net.preferIPv4Stack=true -Dawt.useSystemAAFontSettings=lcd -Dswing.aatext=true -jar '/home/owner/Downloads/TechnicLauncher.jar' "$@"`

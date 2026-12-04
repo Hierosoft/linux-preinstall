@@ -241,12 +241,40 @@ EOF
     echo "Desktop shortcut written: $desktop_file ($name)" >&2
 }
 
-# Technic Launcher
-create_desktop \
-    "$DOWNLOADS/TechnicLauncher.jar" \
-    "Technic Launcher (Java 17)" \
-    "$APPS_DIR/technic-java17.desktop" \
-    "$REAL_HOME/.local/share/icons/net.technicpack.launcher.png"
+# Technic Launcher — use official-style flags via a dedicated wrapper
+TECHNIC_JAR="$DOWNLOADS/TechnicLauncher.jar"
+if [[ -f "$TECHNIC_JAR" ]]; then
+    TECHNIC_DIR="$REAL_HOME/.technic"
+    mkdir -p "$TECHNIC_DIR"
+    TECHNIC_WRAPPER="$TECHNIC_DIR/technic-launcher-java17"
+    cat > "$TECHNIC_WRAPPER" <<EOF
+#!/bin/sh
+exec "$JAVA" -Djava.net.preferIPv4Stack=true -Dawt.useSystemAAFontSettings=lcd -Dswing.aatext=true -jar '$TECHNIC_JAR' "\$@"
+EOF
+    chmod +x "$TECHNIC_WRAPPER"
+    echo "Technic Java 17 wrapper written: $TECHNIC_WRAPPER" >&2
+
+    TECHNIC_DESKTOP="$APPS_DIR/technic-java17.desktop"
+    TECHNIC_ICON="$REAL_HOME/.local/share/icons/net.technicpack.launcher.png"
+    icon_line=""
+    if [[ -f "$TECHNIC_ICON" ]]; then
+        icon_line="Icon=$TECHNIC_ICON"
+    fi
+    cat > "$TECHNIC_DESKTOP" <<EOF
+[Desktop Entry]
+Type=Application
+Name=Technic Launcher (Java 17)
+Comment=Install and play Minecraft modpacks with OpenJDK 17
+Exec=$TECHNIC_WRAPPER
+$icon_line
+Terminal=false
+StartupNotify=true
+Categories=Game;
+StartupWMClass=com-hierosoft-technicpack-launcher-LauncherMain
+EOF
+    chmod 644 "$TECHNIC_DESKTOP" 2>/dev/null || true
+    echo "Desktop shortcut written: $TECHNIC_DESKTOP (Technic Launcher (Java 17))" >&2
+fi
 
 # Minecraft
 create_desktop \
