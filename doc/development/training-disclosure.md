@@ -1023,3 +1023,12 @@ Categories=Game;
 I omitted the last line "StartupWMClass=net-technicpack-launcher-LauncherMain" purposely to avoid conflicts. Re-add it with a new name if necessary (value would be "com-hierosoft-technicpack-launcher-LauncherMain"). I added the " (Temurin 8)" part.
 
 I realized we should make the desktop file run our script (at its detected real path) so it can complete the installation if it becomes broken.
+
+## java-17.sh
+- 2026-12-03 https://grok.com/project/cd35c74c-30f0-4cc4-870f-5b3fdf8c681c?chat=4850a588-adfa-4bd6-86af-f49e53e11cb8
+
+Make a java-17.sh in utilities that ensures OpenJDK 17 is installed (rpm or deb-based distro), then if done/already done, runs all arguments under that specific java executable that was installed.
+
+Assume it is running as non-root from a desktop launcher such as launching a jar with it, so make sure to use desktop notify popup if sudo is required, otherwise prompt if a relevant gui-style elevation command is available.
+
+Whenever there is a Minecraft.jar or TechnicLauncher.jar in ~/Downloads, make a desktop shortcut in ~/.local/share/applications named with the java version such as "Technic Launcher (Java 17)" or "Minecraft (Java 17)".
